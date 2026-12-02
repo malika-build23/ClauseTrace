@@ -24,11 +24,18 @@ class Line:
 REPLACEMENT_CHAR = "�"
 
 
-def _clean(text: str) -> str:
-    """Fix curly quotes that some PDF fonts export as U+FFFD.
+# Characters some PDF fonts emit that are invisible or unusable in stored text.
+# NUL (0x00) in particular is rejected by PostgreSQL and made uploads fail.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_INVISIBLE = re.compile("[­​‌‍⁠﻿]")  # soft hyphen, zero-width chars, BOM
 
-    Between two letters it was an apostrophe (scheme's); elsewhere a double quote.
+
+def _clean(text: str) -> str:
+    """Remove control and invisible characters, and fix curly quotes that some
+    PDF fonts export as U+FFFD (between two letters an apostrophe, elsewhere a
+    double quote).
     """
+    text = _INVISIBLE.sub("", _CONTROL.sub(" ", text))
     if REPLACEMENT_CHAR not in text:
         return text
     text = re.sub(rf"(?<=[A-Za-z]){REPLACEMENT_CHAR}(?=[A-Za-z])", "'", text)

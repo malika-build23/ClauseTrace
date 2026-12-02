@@ -145,3 +145,19 @@ def test_parse_endpoint_rejects_non_pdf(monkeypatch) -> None:
         "/parse", headers={"X-Service-Token": "t"}, files={"file": ("a.pdf", b"hello", "application/pdf")}
     )
     assert res.status_code == 415
+
+
+def test_control_and_invisible_characters_are_removed() -> None:
+    from app.parser.text import _clean
+
+    assert _clean("time\x00 between\x07 arrivals") == "time  between  arrivals"
+    assert "\x00" not in _clean("a\x00b")
+    assert _clean("EXERCISE\u200b QUESTION\ufeff 1.\u200b") == "EXERCISE QUESTION 1."
+    assert _clean("regu\u00adlated") == "regulated"
+    assert _clean("tab\tand newline\n stay") == "tab\tand newline\n stay"
+
+
+def test_pdf_with_nul_bytes_parses_to_clean_text() -> None:
+    pdf = make_pdf([["1. The time between arrivals is exponential", "with mean 2 minutes."]])
+    clauses = parse_pdf(pdf).clauses
+    assert all("\x00" not in c.text for c in clauses)
